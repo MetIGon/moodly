@@ -1,0 +1,83 @@
+name: Deploy Moodly to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check VITE_API_URL
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+        run: |
+          if [ -z "$VITE_API_URL" ]; then
+            echo "::error::Добавьте repository variable VITE_API_URL (например, https://<api>.up.railway.app/api)"
+            exit 1
+          fi
+
+      # GitHub Pages отдаёт проектный репозиторий из подпути /<repo>/,
+      # а user site <username>.github.io — из корня. Можно переопределить
+      # repository variable VITE_BASE (например, "/" при своём домене).
+      - name: Resolve base path
+        env:
+          CONFIGURED_BASE: ${{ vars.VITE_BASE }}
+          REPO_NAME: ${{ github.event.repository.name }}
+        run: |
+          if [ -n "$CONFIGURED_BASE" ]; then
+            BASE="$CONFIGURED_BASE"
+          elif [[ "$REPO_NAME" == *.github.io ]]; then
+            BASE="/"
+          else
+            BASE="/$REPO_NAME/"
+          fi
+          echo "VITE_BASE=$BASE" >> "$GITHUB_ENV"
+          echo "Base path: $BASE"
+
+      - name: Build client
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+          VITE_CRISIS_PHONE: ${{ vars.VITE_CRISIS_PHONE }}
+        run: npm run build -w @moodly/client
+
+      - name: SPA fallback and .nojekyll
+        run: |
+          cp client/dist/index.html client/dist/404.html
+          touch client/dist/.nojekyll
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: client/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

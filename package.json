@@ -1,0 +1,25 @@
+{
+  "name": "moodly",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Moodly — тёплый PWA-трекер настроения и дневник",
+  "workspaces": [
+    "client",
+    "server"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c magenta,cyan \"npm:dev -w @moodly/server\" \"npm:dev -w @moodly/client\"",
+    "dev:server": "npm run dev -w @moodly/server",
+    "dev:client": "npm run dev -w @moodly/client",
+    "build": "npm run build -w @moodly/client",
+    "start": "npm run start -w @moodly/server",
+    "seed": "npm run seed -w @moodly/server",
+    "icons": "node scripts/make-icons.mjs"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
